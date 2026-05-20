@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kernel E/S - Monitor de Alto Rendimiento</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <header class="dashboard-header">
+        <div class="header-container">
+            <div class="brand-wrapper">
+                <h1>Subsistema de Entrada/Salida</h1>
+                <p>Gestión avanzada de periféricos, control de colas y telemetría de memoria en tiempo real.</p>
+            </div>
+            
+            <div class="hardware-status-row">
+                <div class="status-stat">
+                    <span class="stat-lbl">BUS SPEED</span>
+                    <span class="stat-val value-cyan">6.4 GT/s</span>
+                </div>
+                <div class="status-stat">
+                    <span class="stat-lbl">KERNEL STATUS</span>
+                    <span class="stat-val value-green">ONLINE</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <nav class="dashboard-nav">
+        <button class="nav-btn active" onclick="switchTab(event, 'sec-intro')">💻 1. Gestión E/S</button>
+        <button class="nav-btn" onclick="switchTab(event, 'sec-tecnicas')">⚙️ 2. Técnicas E/S</button>
+        <button class="nav-btn" onclick="switchTab(event, 'sec-buffering')">📥 3. Lab Buffering</button>
+        <button class="nav-btn" onclick="switchTab(event, 'sec-cache')">⚡ 4. Caché vs Spool</button>
+        <button class="nav-btn" onclick="switchTab(event, 'sec-colas')">📊 5. Colas & Aging</button>
+    </nav>
+
+    <main class="dashboard-main">
+
+        <section id="sec-intro" class="tab-content active">
+            <div class="content-card">
+                <h2>3.1 Introducción a la Gestión de E/S</h2>
+                <p class="intro-p">El sistema operativo actúa como una capa de abstracción lógica que traduce los requerimientos de las aplicaciones de software en operaciones directas sobre los controladores de hardware. Esto se logra mapeando y controlando los registros del dispositivo (Datos, Estado y Control) y atendiendo solicitudes asíncronas.</p>
+                
+                <div class="grid-2">
+                    <div class="text-info">
+                        <h3>🏢 Caso de la Vida Real:</h3>
+                        <p>Cuando presionas una tecla en tu teclado mecánico mientras editas código, el controlador de hardware del dispositivo genera una <strong>interrupción de hardware (IRQ)</strong>. La CPU pausa inmediatamente su hilo de procesamiento de fondo actual, guarda las direcciones en la pila (Stack) y salta a ejecutar la rutina de servicio del Driver (ISR). Esto permite registrar el caracter al instante sin congelar el sistema ni perder rendimiento.</p>
+                    </div>
+                    <div class="image-holder">
+                        <img src="https://images.unsplash.com/photo-1587831990711-23ca6441447b?auto=format&fit=crop&w=600&q=80" alt="Hardware de Computadora">
+                    </div>
+                </div>
+
+                <div class="interactive-box">
+                    <h4>🕹️ Recurso Dinámico: Simulador de Registro de Estado (Controlador)</h4>
+                    <p class="box-sub">Modifica los flags lógicos (Bits) del registro de estado en el circuito controlador de un periférico.</p>
+                    <div class="sim-row">
+                        <button class="btn-cyber" onclick="toggleRegister('ready')">Alternar Flag [READY]</button>
+                        <button class="btn-cyber" onclick="toggleRegister('busy')">Alternar Flag [BUSY]</button>
+                        <button class="btn-cyber btn-cyber-red" onclick="toggleRegister('error')">Alternar Flag [ERROR]</button>
+                    </div>
+                    <div class="register-display">
+                        <div class="reg-bit" id="bit-ready">READY: <span>0</span></div>
+                        <div class="reg-bit" id="bit-busy">BUSY: <span>0</span></div>
+                        <div class="reg-bit" id="bit-error">ERROR: <span>0</span></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="sec-tecnicas" class="tab-content">
+            <div class="content-card">
+                <h2>Técnicas de Ejecución de Entrada/Salida</h2>
+                <p class="intro-p">Existen tres metodologías principales en la arquitectura de computadores para transferir bloques de información entre los periféricos físicos y el mapa de memoria principal.</p>
+
+                <div class="grid-3">
+                    <div class="tech-card c-red">
+                        <h4>1. E/S Programada (Polling)</h4>
+                        <p>La CPU interroga repetidamente al hardware en un ciclo cerrado de espera. Consume el 100% de los recursos lógicos del procesador de forma ineficiente.</p>
+                    </div>
+                    <div class="tech-card c-yellow">
+                        <h4>2. Dirigida por Interrupciones</h4>
+                        <p>La CPU despacha la orden y sigue computando procesos de usuario. El periférico le avisa asíncronamente mediante una señal eléctrica (Línea IRQ) cuando los datos están listos.</p>
+                    </div>
+                    <div class="tech-card c-green">
+                        <h4>3. Acceso Directo a Memoria (DMA)</h4>
+                        <p>Un circuito especializado toma el control de los buses físicos para transferir bloques de datos pesados directo a la RAM, liberando por completo de carga de procesamiento a la CPU.</p>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="image-holder">
+                        <img src="https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=600&q=80" alt="Almacenamiento de datos">
+                    </div>
+                    <div class="text-info">
+                        <h3>🏢 Caso de la Vida Real:</h3>
+                        <p>Si estuvieras copiando un archivo masivo de 50 GB desde una unidad de almacenamiento SSD externa de alta velocidad y el sistema operativo utilizara <em>E/S Programada (Polling)</em>, tu máquina se congelaría por completo durante el volcado de datos. Gracias al controlador de **DMA (Direct Memory Access)**, los bloques se copian directo a los bancos de la RAM en segundo plano mientras tú juegas o navegas con altos FPS.</p>
+                    </div>
+                </div>
+
+                <div class="interactive-box">
+                    <h4>🕹️ Recurso Dinámico: Comparador de Ciclos de CPU</h4>
+                    <p class="box-sub">Activa una de las metodologías de transferencia para evaluar por telemetría cuánta carga de procesamiento bruto requiere la CPU.</p>
+                    <div class="sim-row">
+                        <button class="btn-cyber" onclick="simulateTech('programada')">Simular E/S Programada</button>
+                        <button class="btn-cyber btn-cyber-green" onclick="simulateTech('dma')">Simular Técnica DMA</button>
+                    </div>
+                    <div class="cpu-monitor-bar">
+                        <div id="cpu-load-fill" class="cpu-fill">0% CPU Ocupada</div>
+                    </div>
+                    <p id="tech-desc-log" class="console-text">> Selecciona una técnica para inicializar la telemetría...</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="sec-buffering" class="tab-content">
+            <div class="content-card">
+                <h2>Mecánica, Objetivos y Tipos de Buffering</h2>
+                <p class="intro-p">El buffering consiste en reservar segmentos de la memoria principal del Kernel para almacenar flujos de datos de forma transitoria. Su finalidad es mitigar la asincronía de velocidades entre un emisor veloz (la CPU o memoria) y un receptor de respuesta lenta (un periférico físico).</p>
+
+                <div class="grid-2">
+                    <div class="text-info">
+                        <h3>🏢 Caso de la Vida Real:</h3>
+                        <p>Al reproducir videos de alta resolución en plataformas de streaming bajo redes inestables, el contenido no se detiene de golpe ante microcortes. El reproductor del S.O. asigna un **Búfer Circular** en RAM para almacenar con anticipación los siguientes megabytes de video. Mientras la red se ralentiza, el procesador consume los datos ya retenidos en el buffer sin interrumpir la experiencia.</p>
+                    </div>
+                    <div class="image-holder">
+                        <img src="https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=600&q=80" alt="Flujo de Red de Datos">
+                    </div>
+                </div>
+
+                <div class="interactive-box pipeline-box-theme">
+                    <h4>🕹️ Laboratorio del Kernel: Simulador de Buffering en Tiempo Real</h4>
+                    <p class="box-sub">Inserta bytes hexadecimales simulando ráfagas continuas. Al llenarse el búfer (4 Bytes), el Kernel bloqueará el flujo y descargará todo a la CPU.</p>
+                    
+                    <div class="sim-row">
+                        <button class="btn-cyber-cyan" onclick="pushByte()">📥 Inyectar Byte a la RAM</button>
+                        <button class="btn-cyber-gray" onclick="clearBufferSim()">🔄 Forzar Purga (Flush)</button>
+                    </div>
+
+                    <div class="pipeline-display">
+                        <div class="p-node">Periférico</div>
+                        <div class="p-arrow">➔</div>
+                        <div class="p-buffer-box">
+                            <span class="p-label">Búfer del Kernel (Capacidad Máx: 4 Bytes)</span>
+                            <div class="p-slots" id="bufferSlots">
+                                <span class="empty-msg">Búfer de memoria vacío...</span>
+                            </div>
+                        </div>
+                        <div class="p-arrow">➔</div>
+                        <div class="p-node" id="cpuTarget">CPU</div>
+                    </div>
+
+                    <div class="kernel-terminal">
+                        <div class="terminal-head">KERNEL_LOG_STREAM:</div>
+                        <div class="terminal-body" id="bufferLog">> Subsistema de colas E/S inicializado de forma segura.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="sec-cache" class="tab-content">
+            <div class="content-card">
+                <h2>Almacenamiento Virtual: Caché de E/S frente a Esquemas SPOOLING</h2>
+                <p class="intro-p">Aunque ambas tecnologías operan como almacenes temporales de datos intermedios en la jerarquía de memoria, resuelven problemas arquitectónicos totalmente contrapuestos dentro del núcleo del sistema operativo.</p>
+
+                <div class="grid-2">
+                    <div class="comparison-card comp-blue">
+                        <h4>⚡ Caché de E/S</h4>
+                        <p>Gobernada estrictamente por el **Principio de Localidad**. Retiene réplicas exactas de sectores del disco duro accedidos recurrentemente dentro de la RAM ultrarrápida. Su fin único es acelerar los tiempos de acceso al hardware de lectura masiva.</p>
+                    </div>
+                    <div class="comparison-card comp-purple">
+                        <h4>𖨾 Esquema SPOOLING</h4>
+                        <p>*(Simultaneous Peripheral Operations On-Line)*. Deriva flujos de datos dirigidos a un dispositivo de acceso exclusivo hacia un archivo temporal en disco, permitiendo que múltiples tareas compartan un periférico sin colisionar.</p>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="image-holder">
+                        <img src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=600&q=80" alt="Abstracción de Datos Virtuales">
+                    </div>
+                    <div class="text-info">
+                        <h3>🏢 Caso de la Vida Real (SPOOLING):</h3>
+                        <p>Si 20 desarrolladores en una red local mandan a imprimir un fragmento de código al mismo tiempo sobre el único hardware de impresión del laboratorio, las hojas saldrían mezcladas e ilegibles. El sistema operativo aplica **SPOOLING** interceptando las llamadas, creando un archivo de cola independiente para cada plano en el disco del servidor, y los despacha en orden limpio a la cola física sin saturar los hilos de los computadores clientes.</p>
+                    </div>
+                </div>
+
+                <div class="interactive-box">
+                    <h4>🕹️ Recurso Dinámico: Simulador de Aciertos de Caché (Cache Hit / Miss)</h4>
+                    <p class="box-sub">Realiza solicitudes lógicas de bloques al disco duro para comprobar la localidad temporal en la caché.</p>
+                    <div class="sim-row">
+                        <button class="btn-cyber" onclick="requestDataBlock(102)">Solicitar Bloque de Memoria #102</button>
+                        <button class="btn-cyber" onclick="requestDataBlock(505)">Solicitar Bloque de Memoria #505</button>
+                    </div>
+                    <div id="cache-status-alert" class="alert-box-display">Esperando llamada al sistema...</div>
+                </div>
+            </div>
+        </section>
+
+        <section id="sec-colas" class="tab-content">
+            <div class="content-card">
+                <h2>Estructuras de Colas de Dispositivos y Envejecimiento (Aging)</h2>
+                <p class="intro-p">Para cada controlador de hardware periférico, el Kernel mantiene estructuras lineales de colas de espera que retienen descriptores de procesos pendientes. Los algoritmos de planificación ordenan estas colas por eficiencia, incurriendo en riesgos de **Inanición (Starvation)** si no se implementa el mecanismo de **Envejecimiento (Aging)**.</p>
+
+                <div class="grid-2">
+                    <div class="text-info">
+                        <h3>🏢 Caso de la Vida Real:</h3>
+                        <p>Cuando un disco mecánico de un servidor organiza peticiones de lectura basándose en el sector más cercano al cabezal físico para optimizar los milisegundos de giro, una solicitud aislada en un sector muy lejano podría verse relegada al final de la fila indefinidamente si siguen llegando peticiones cercanas. El planificador del Kernel aplica **Aging**, aumentando la prioridad interna de esa solicitud lejana de manera artificial conforme pasan los ciclos de reloj, forzando su ejecución de forma justa.</p>
+                    </div>
+                    <div class="image-holder">
+                        <img src="https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=600&q=80" alt="Estructuras de Redes y Servidores">
+                    </div>
+                </div>
+
+                <div class="interactive-box">
+                    <h4>🕹️ Recurso Dinámico: Monitor de Encolamiento de Procesos en Kernel</h4>
+                    <p class="box-sub">Genera llamadas del sistema concurrentes para insertar identificadores de hilos (PIDs aleatorios) a la cola de espera del bus.</p>
+                    <div class="sim-row">
+                        <button class="btn-cyber-cyan" onclick="pushToKernelQueue()">➕ Encolar Proceso (System Call)</button>
+                    </div>
+                    <div class="queue-container-wrapper" id="queueWrapper">
+                        <span class="empty-msg">No hay subprocesos retenidos en la cola del bus de control.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="dashboard-footer">
+        <div class="footer-line"></div>
+        <p>CONSOLE//TERMINAL_IO // Diseñado por el <strong>Ing. Bon</strong> // © 2026</p>
+    </footer>
+
+    <script>
+        function switchTab(event, targetSectionId) {
+            const targetPanels = document.getElementsByClassName("tab-content");
+            for (let i = 0; i < targetPanels.length; i++) {
+                targetPanels[i].classList.remove("active");
+            }
+
+            const navButtons = document.getElementsByClassName("nav-btn");
+            for (let i = 0; i < navButtons.length; i++) {
+                navButtons[i].classList.remove("active");
+            }
+
+            document.getElementById(targetSectionId).classList.add("active");
+            event.currentTarget.classList.add("active");
+        }
+
+        const registerStates = { ready: 0, busy: 0, error: 0 };
+
+        function toggleRegister(flag) {
+            const bitElement = document.getElementById(`bit-${flag}`);
+            if (registerStates[flag] === 0) {
+                registerStates[flag] = 1;
+                bitElement.classList.add("active-bit");
+                if(flag === 'error') bitElement.classList.add("error-bit");
+            } else {
+                registerStates[flag] = 0;
+                bitElement.classList.remove("active-bit");
+                if(flag === 'error') bitElement.classList.remove("error-bit");
+            }
+            bitElement.querySelector("span").innerText = registerStates[flag];
+        }
+
+        function simulateTech(type) {
+            const fillBar = document.getElementById("cpu-load-fill");
+            const textLog = document.getElementById("tech-desc-log");
+
+            if (type === 'programada') {
+                fillBar.style.width = "100%";
+                fillBar.innerText = "100% CPU OCUPADA";
+                fillBar.className = "cpu-fill fill-red";
+                textLog.innerHTML = `> [POLLING]: La CPU ejecuta interrupciones de control en bucle cerrado. Procesos de usuario congelados de forma crítica.`;
+            } else if (type === 'dma') {
+                fillBar.style.width = "4%";
+                fillBar.innerText = "4%";
+                fillBar.className = "cpu-fill fill-green";
+                textLog.innerHTML = `> [DMA TRANSFER]: Controlador mapeando directo a RAM. Bus libre y ciclos de procesamiento al máximo.`;
+            }
+        }
+
+        let RAM_BUFFER = [];
+        const BUFFER_MAX_CAPACITY = 4;
+
+        function pushByte() {
+            const slotsContainer = document.getElementById("bufferSlots");
+            const termLog = document.getElementById("bufferLog");
+            const cpuNode = document.getElementById("cpuTarget");
+
+            if (RAM_BUFFER.length === 0) {
+                slotsContainer.innerHTML = "";
+            }
+
+            if (RAM_BUFFER.length < BUFFER_MAX_CAPACITY) {
+                const hexVal = "0x" + Math.floor(Math.random() * 256).toString(16).toUpperCase();
+                RAM_BUFFER.push(hexVal);
+
+                const byteDiv = document.createElement("div");
+                byteDiv.className = "hex-byte";
+                byteDiv.innerText = hexVal;
+                slotsContainer.appendChild(byteDiv);
+
+                termLog.innerHTML += `<br>[DISPOSITIVO]: Escribiendo byte ${hexVal} en búfer intermedio del Kernel...`;
+            }
+
+            if (RAM_BUFFER.length === BUFFER_MAX_CAPACITY) {
+                termLog.innerHTML += `<br><span style="color:#ffaa00">⚡ [KERNEL]: Búfer lleno. Disparando señal de interrupción por hardware (IRQ) a la CPU...</span>`;
+                cpuNode.classList.add("cpu-active-pulse");
+
+                setTimeout(() => {
+                    RAM_BUFFER = [];
+                    slotsContainer.innerHTML = `<span class="empty-msg">Búfer de memoria vacío...</span>`;
+                    cpuNode.classList.remove("cpu-active-pulse");
+                    termLog.innerHTML += `<br><span style="color:#00ffcc">[CPU]: Bloque completo leido. Liberando buffers del mapa de memoria RAM.</span>`;
+                    termLog.scrollTop = termLog.scrollHeight;
+                }, 1200);
+            }
+            termLog.scrollTop = termLog.scrollHeight;
+        }
+
+        function clearBufferSim() {
+            RAM_BUFFER = [];
+            document.getElementById("bufferSlots").innerHTML = `<span class="empty-msg">Búfer de memoria vacío...</span>`;
+            document.getElementById("bufferLog").innerHTML = `> Cola de ráfagas purgada manualmente mediante llamada del Administrador (Flush).`;
+            document.getElementById("cpuTarget").className = "p-node";
+        }
+
+        function requestDataBlock(blockId) {
+            const alertBox = document.getElementById("cache-status-alert");
+            const isHit = (blockId === 102 && Math.random() > 0.3) || Math.random() > 0.6;
+
+            if (isHit) {
+                alertBox.innerHTML = `✔ CACHE HIT: El bloque #${blockId} reside en la caché de E/S. Retorno inmediato (2ns).`;
+                alertBox.className = "alert-box-display alert-hit";
+            } else {
+                alertBox.innerHTML = `❌ CACHE MISS: Bloque #${blockId} no mapeado. Efectuando lectura mecánica lenta en disco (12ms).`;
+                alertBox.className = "alert-box-display alert-miss";
+            }
+        }
+
+        function pushToKernelQueue() {
+            const queueWrapper = document.getElementById("queueWrapper");
+            
+            if (queueWrapper.querySelector(".empty-msg")) {
+                queueWrapper.innerHTML = "";
+            }
+
+            const randomPID = "PID_" + Math.floor(Math.random() * 8999 + 1000);
+            const pidDiv = document.createElement("div");
+            pidDiv.className = "queue-pid-node";
+            pidDiv.innerText = randomPID;
+            
+            queueWrapper.appendChild(pidDiv);
+
+            setTimeout(() => {
+                if (queueWrapper.contains(pidDiv)) {
+                    queueWrapper.removeChild(pidDiv);
+                }
+                if (queueWrapper.children.length === 0) {
+                    queueWrapper.innerHTML = `<span class="empty-msg">No hay subprocesos retenidos en la cola del bus de control.</span>`;
+                }
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
